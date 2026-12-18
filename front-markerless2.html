@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>前線と雲｜AR理科教材③（マーカーレス版）</title>
+<!-- This product includes the XR Engine software developed by Niantic Spatial, Inc.
+Copyright © 2026 Niantic Spatial, Inc. All rights reserved.
+License: https://github.com/8thwall/engine/blob/main/LICENSE -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script async crossorigin="anonymous" data-preload-chunks="slam" src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js"></script>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;color:#f2faff;color-scheme:dark;--blue:#b9f2ff;--bg:#0d2536;--border:#486a7f;--glass:rgba(9,28,42,.94)}
+*{box-sizing:border-box}html,body{position:fixed;inset:0;margin:0;overflow:hidden}html{background:#101f2c}body{background:transparent}button,input{font:inherit}
+button{cursor:pointer;background:#203d50;color:#e9f7ff;border:1px solid var(--border);border-radius:10px;padding:8px;min-height:42px;font-weight:700;font-size:13px;touch-action:manipulation}button[aria-pressed=true],button.primary{background:var(--blue);color:#0b3443;border-color:var(--blue)}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#arScene{position:absolute;inset:0;width:100%;height:100%;z-index:0}#view{bottom:auto;right:auto}#view canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;gap:6px;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 13px 12px;background:linear-gradient(#0b2032e8,#0b203277,transparent);pointer-events:none}
+header small{font-size:11px;color:#c0dbea}h1{font-size:clamp(17px,3.8vw,23px);margin:3px 0 0;line-height:1.25}#mode{border:1px solid #7098ab;border-radius:24px;padding:7px 10px;font-size:11px;font-weight:700;background:#1c3c50;white-space:nowrap}
+#message{position:fixed;z-index:6;top:calc(73px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90%,450px);background:#112d3fe8;border:1px solid #456e85;color:#ecfaff;border-radius:10px;padding:8px 10px;font-size:12px;text-align:center;line-height:1.5;pointer-events:none}
+#mode.ok{background:#174e3b;border-color:#65be9f;color:#ddfff0}#mode.error{background:#70343e;border-color:#eaa0a5}
+#panel{position:fixed;z-index:8;bottom:calc(8px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100vw - 16px),570px);max-height:58vh;overflow:auto;overscroll-behavior:contain;background:var(--glass);border:1px solid #55798b;border-radius:17px;box-shadow:0 10px 32px #0009}
+.panel-head{display:flex;align-items:center;gap:9px;padding:10px 11px 8px}.panel-head>div{flex:1;min-width:0}#frontName{font-weight:800;font-size:19px;line-height:1.25}#stage{color:#b9d9e8;font-size:12px;margin-top:4px;line-height:1.4}.panel-head button{white-space:nowrap;min-height:38px;padding:6px 9px}
+#details{padding:0 11px 12px}.compact{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 11px 11px}#panel.collapsed #details{display:none}.choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.choice button{padding:9px 4px;line-height:1.4}.choice button span{display:block;font-size:11px}.warm{color:#ffa691}.cold{color:#88caff}.occluded{color:#dab5ff}button[aria-pressed=true] span{color:#183e4f}
+#summary{font-size:13px;line-height:1.65;color:#e5f5fd;margin:9px 1px}
+.occlusion-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.occlusion-modes button{font-size:12px}.stage-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}.stage-jumps button{min-height:36px;font-size:11px;padding:6px 3px}.stage-jumps button[aria-current=true]{border-color:#fbd483;color:#fbd483}.legend{display:flex;gap:10px;flex-wrap:wrap;color:#b8d4e4;font-size:11px;margin:8px 0 11px}.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.card{background:#163747;border:1px solid #466d81;border-radius:12px;padding:10px;margin:8px 0}.card h2{font-size:14px;font-weight:800;margin:0 0 7px}.card p{margin:5px 0;font-size:12px;line-height:1.55;color:#d0e6f0}
+.cloud-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cloud-grid button{text-align:left;min-height:46px;line-height:1.3;padding:7px 8px}.cloud-grid small{display:block;font-size:10px;font-weight:500;opacity:.9}.cloud-grid button.active{border-color:#ffe299;box-shadow:inset 0 0 0 1px #ffe299;color:#ffe299}
+#cloudInfo{min-height:2.6em;color:#d6eaf4;font-size:12px;margin:8px 0 0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:6px}.range{accent-color:#83e7ff;width:100%;height:25px;margin:3px 0}.range-row{display:flex;justify-content:space-between;color:#bfdae8;font-size:11px}.observation{color:#ffda87;font-size:12px;font-weight:700;margin:6px 0}.note{font-size:11px;line-height:1.55;color:#b9d4e3;margin:9px 0}a{color:#b7edff}
+#markerControls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}#markerControls button:last-child{grid-column:1/-1}.caption{font-size:11px;color:#bcd5e2}
+@media(orientation:landscape) and (max-height:620px){#panel{left:auto;right:8px;transform:none;width:min(42vw,455px);max-height:calc(100vh - 65px)}#message{left:10px;transform:none;width:min(49%,430px)}}
+/* 共通のマーカーレスAR操作 */
+[hidden]{display:none!important}
+#arCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:none}
+#previewView{position:fixed;left:0;top:64px;width:100%;height:40vh;z-index:0;touch-action:none}
+#previewView canvas{display:block;width:100%;height:100%;touch-action:none}
+#worldCrosshair{position:fixed;left:50%;top:48%;width:32px;height:32px;margin:-16px;border:2px solid #fbd779;border-radius:50%;box-shadow:0 0 0 3px #10293688;z-index:5;pointer-events:none}
+#worldCrosshair:after{content:"";position:absolute;width:6px;height:6px;left:11px;top:11px;background:#fbd779;border-radius:50%}
+#worldBar{display:flex;gap:6px;padding:0 11px 8px}
+#worldAction{flex:1;min-height:39px;background:#b9f2ff;color:#0b3443;border-color:#b9f2ff;font-size:13px}
+#worldAction:disabled{opacity:.50}
+#worldClose{min-height:39px;white-space:nowrap;font-size:12px}
+
+</style>
+</head>
+<body>
+<div id="previewView" aria-label="カメラなしの立体模型"></div>
+<canvas id="arCanvas" hidden aria-label="マーカーレスARカメラ"></canvas>
+<div id="worldCrosshair" hidden></div>
+
+<header><div><small>中学2年 理科｜気象</small><h1>前線と雲のでき方</h1></div><div id="mode">3D観察</div></header>
+<div id="message">3Dでは指で回転・拡大できます。ARにするには「ARを開始」を押してください。</div>
+
+<section id="panel" aria-label="前線の操作">
+ <div class="panel-head"><div><div id="frontName">温暖前線</div><div id="stage">前線が近づく前</div></div><button id="togglePanel" aria-expanded="true">操作を小さく −</button></div>
+ <div id="worldBar"><button id="worldAction" type="button">▶ ARを開始</button><button id="worldClose" type="button" hidden>3Dに戻る</button></div>
+ <div class="compact" style="grid-template-columns:1fr"><button id="play" type="button">▶ 通過を再生</button></div>
+ <div id="details">
+  <div class="choice" role="group" aria-label="前線の種類">
+   <button id="warm" aria-pressed="true">温暖前線<span class="warm">● ━ ● ━</span></button>
+   <button id="cold" aria-pressed="false">寒冷前線<span class="cold">▲ ━ ▲ ━</span></button>
+   <button id="occluded" aria-pressed="false">閉塞前線<span class="occluded">▲ ━ ● ━</span></button>
+  </div>
+  <div class="occlusion-modes" id="occlusionModes" role="group" aria-label="閉塞前線の観察方法" hidden><button id="formationView" type="button" aria-pressed="true">閉塞の形成を見る</button><button id="passageView" type="button" aria-pressed="false">前線の通過を見る</button></div>
+  <p id="summary"></p>
+  <div class="legend"><span><i style="background:#ffc092"></i>暖気</span><span><i style="background:#74caff"></i>寒気</span><span id="coolLegend" hidden><i style="background:#9fb5ef"></i>比較的冷たい空気</span><span id="observerLegend"><i style="background:#ffd77e"></i>観察地点</span><span id="occlusionLegend" hidden><i style="background:#c291f6"></i>閉塞した前線</span></div>
+  <section class="card"><h2>前線付近で見られる代表的な雲</h2><div id="cloudCards" class="cloud-grid"></div><div id="cloudInfo">雲名をタップすると模型内でその雲の名前を強調できます。</div></section>
+  <section class="card"><h2 id="timelineTitle">前線通過の観察</h2><div id="observation" class="observation"></div><input id="progress" class="range" type="range" min="0" max="1" value="0" step=".001" aria-label="前線通過の進み具合"><div class="range-row"><span id="rangeStart">接近前</span><span id="rangeEnd">通過後</span></div><div id="stageJumps" class="stage-jumps" hidden><button id="jumpStart">接近前</button><button id="jumpContact">追いつく</button><button id="jumpClosed">閉塞後</button></div><p id="progressNote">模型では前線を固定し、黄色い観察地点が移動して通過時の変化を示します。</p><div class="controls"><button id="reset">最初から</button><button id="names" aria-pressed="true">雲名：表示</button><button id="flow" aria-pressed="true">気流：表示</button><button id="rain" aria-pressed="true">雨：表示</button></div></section>
+  <section class="card"><h2>模型の表示</h2><label for="size" id="sizeLabel">表示サイズ：0.25倍</label><input id="size" class="range" type="range" min=".10" max="2.2" step=".05" value=".25" aria-label="模型表示サイズ"><div class="range-row"><span>小さく</span><span>大きく</span></div><div id="markerControls"><button id="rotateView">模型を左右に回転：0°</button></div><p class="caption">床に置いた模型の大きさ・向きを調整できます。</p></section>
+  <p class="note">雲の種類・高度・雨は代表例です。実際の前線は水蒸気量や大気の安定度で異なります。高さと横の距離は別の縮尺で、時間も模式的です。閉塞前線は後方の寒気がより冷たい寒冷型の一例です。形成のアニメーションは空気塊の構造変化を示す模式図で、実際の速度や雲の変化を計算していません。</p>
+  <p class="note">マーカーレスARはSafariでカメラ・モーションを許可して使用します。床面・実空間の縮尺は追跡エンジンによる推定であり、正確な床の検出や寸法測定ではありません。周囲の安全を確認してゆっくり観察してください。AR：<a href="https://8thwall.org/docs/engine/license" target="_blank" rel="noopener">8th Wall XR Engine（Niantic Spatial）</a>。</p>
+  <details class="note"><summary>参考資料・AR技術</summary><p><a href="https://www.jma.go.jp/jma/kids/kids/faq/a5_20.html" target="_blank" rel="noopener">気象庁：温暖前線と寒冷前線</a> ・ <a href="https://www.jma.go.jp/jma/kishou/know/tenki_chuui/tenki_chuui_p2.html" target="_blank" rel="noopener">気象庁：積乱雲</a> ・ <a href="https://www.weather.gov/lmk/cloud_classification" target="_blank" rel="noopener">米国NWS：雲の分類</a> ・ <a href="https://www.weather.gov/media/zhu/ZHU_Training_Page/Met_Tutorials/Weather_Theory.pdf" target="_blank" rel="noopener">前線の構造・閉塞前線</a> ・ <a href="https://forecast.weather.gov/glossary.php?word=occlusion" target="_blank" rel="noopener">米国NWS：寒冷型・温暖型閉塞</a></p><p>マーカーレスWebAR：<a href="https://8thwall.org/docs/engine/license" target="_blank" rel="noopener">8th Wall XR Engine（Niantic Spatial）</a>。床面と縮尺は推定値です。</p></details>
+ </div>
+</section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), T=window.THREE;
+const Y=h=>.055+1.4*h/12, MIN_X=-1.34, MAX_X=1.34, DEPTH=.45;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const cloudTypes={
+ ci:{name:'巻雲',kana:'けんうん・すじ雲',detail:'上空にできる細いすじ状の雲。主に氷の粒からなり、前線の接近で先に見られることがあります。'},
+ cs:{name:'巻層雲',kana:'けんそううん・うす雲',detail:'空を薄くおおう高い雲。主に氷の粒ででき、太陽や月の周りに暈（かさ）が見えることがあります。'},
+ as:{name:'高層雲',kana:'こうそううん・おぼろ雲',detail:'中くらいの高さを広くおおう層状の雲。より厚い雲へ変わることがあります。'},
+ ns:{name:'乱層雲',kana:'らんそううん・雨雲',detail:'厚い層状の雲。広い範囲に持続的な雨や雪を降らせる代表的な雲。'},
+ cu:{name:'積雲',kana:'せきうん・わた雲',detail:'かたまり状の雲。暖かく湿った空気が上昇するとでき、条件によって発達します。'},
+ cb:{name:'積乱雲',kana:'せきらんうん・雷雲',detail:'強い上昇気流で縦に大きく発達する雲。強い雨や雷をもたらすことがあります。'}
+};
+const C={warm:0xf5a15e,cold:0x4cb3ec,cool:0x869ee1,warmFront:0xff866b,coldFront:0x5bbcff,occluded:0xc291f6};
+const fronts={
+ warm:{name:'温暖前線',summary:'暖気が冷たい空気の上をゆるやかにはい上がる。広い範囲に層状の雲が広がり、前線の前方で雨が続くことがある。',color:C.warmFront,
+  areas:[{points:[[MIN_X,0],[-.75,0],[MAX_X,7.7],[MAX_X,12],[MIN_X,12]],color:C.warm},{points:[[-.75,0],[MAX_X,0],[MAX_X,7.7]],color:C.cold}],
+  surfaces:[{points:[[-.75,0],[MAX_X,7.7]],color:C.warmFront}],
+  air:[{text:'暖気',x:-1.03,h:6.4,color:C.warm},{text:'寒気',x:.84,h:.9,color:C.cold}],
+  flows:[{points:[[-1.20,.9],[-.78,1.6],[-.10,4.4],[.76,7.8]],color:C.warm},{points:[[.2,.5],[1.14,.5]],color:C.cold}],
+  clouds:[{id:'ns',x:-.36,h:3.2,w:.78,lh:5.1,lx:-.42},{id:'as',x:.19,h:6.4,w:.72,lh:7.8,lx:.10},{id:'cs',x:.70,h:9.3,w:.68,lh:10.2,lx:.53},{id:'ci',x:1.01,h:11.2,w:.60,lh:12.3,lx:.93}],
+  rains:[{x:-.32,w:.74,top:2.45,count:30}],
+  observations:[{end:.17,name:'前線が近づく前',text:'巻雲が現れることがある。'},{end:.34,name:'前線が近づく',text:'巻層雲・高層雲が広がることがある。'},{end:.78,name:'前線の前方',text:'乱層雲などから広い範囲に雨。'},{end:1.01,name:'前線通過後',text:'暖気に入り、雨は弱まることがある。'}]},
+ cold:{name:'寒冷前線',summary:'進んでくる寒気が暖気の下にもぐりこみ、暖気を急に持ち上げる。大気が不安定なら積雲や積乱雲が発達し、強い雨が降ることがある。',color:C.coldFront,
+  areas:[{points:[[MIN_X,0],[.42,0],[-.47,11.2],[MIN_X,12]],color:C.cold},{points:[[.42,0],[MAX_X,0],[MAX_X,12],[MIN_X,12],[-.47,11.2]],color:C.warm}],
+  surfaces:[{points:[[.42,0],[-.47,11.2]],color:C.coldFront}],
+  air:[{text:'寒気',x:-.96,h:2.3,color:C.cold},{text:'暖気',x:1.05,h:1.0,color:C.warm}],
+  flows:[{points:[[-1.18,.55],[.18,.55]],color:C.cold},{points:[[1.16,1],[.64,1.6],[.31,4.4],[-.04,9.8]],color:C.warm}],
+  clouds:[{id:'cb',x:.19,h:6.1,w:.72,base:1.0,top:11.6,lh:10.2,lx:-.75},{id:'cu',x:1.00,h:2.8,w:.47,lh:4.4,lx:1.03}],
+  rains:[{x:.20,w:.48,top:1.5,count:26}],
+  observations:[{end:.22,name:'前線の前方',text:'暖気の中に積雲が見られることがある。'},{end:.53,name:'寒冷前線の通過',text:'積乱雲が発達すると、短時間に強い雨や雷。'},{end:1.01,name:'前線通過後',text:'寒気が入り、気温が下がることが多い。'}]},
+ occluded:{name:'閉塞前線',summary:'寒冷前線が温暖前線に追いつき、地表の暖気が上空へ持ち上げられる。ここでは後方の寒気がより冷たい「寒冷型」の一例を表す。層状の雲や、発達時には積乱雲が見られる。',color:C.occluded,
+  areas:[{points:[[MIN_X,0],[.24,0],[-.03,3.8],[-.80,12],[MIN_X,12]],color:C.cold},{points:[[.24,0],[MAX_X,0],[MAX_X,8.3],[-.03,3.8]],color:C.cool},{points:[[-.03,3.8],[MAX_X,8.3],[MAX_X,12],[-.80,12]],color:C.warm}],
+  surfaces:[{points:[[.24,0],[-.03,3.8]],color:C.occluded},{points:[[-.03,3.8],[-.80,12]],color:C.coldFront},{points:[[-.03,3.8],[MAX_X,8.3]],color:C.warmFront}],
+  air:[{text:'より冷たい空気',x:-.91,h:1.8,color:C.cold},{text:'冷たい空気',x:.95,h:.9,color:C.cool},{text:'持ち上げられた暖気',x:.37,h:11.5,color:C.warm}],
+  flows:[{points:[[-1.22,.65],[.05,.65]],color:C.cold},{points:[[-.06,4.8],[.11,7.0],[.42,10.0]],color:C.warm}],
+  clouds:[{id:'ns',x:.48,h:5.5,w:.74,lh:7.0,lx:.40},{id:'as',x:.96,h:8.9,w:.63,lh:10.2,lx:1.02},{id:'cb',x:-.13,h:7.3,w:.50,base:4.2,top:10.6,lh:9.3,lx:-.96}],
+  rains:[{x:.22,w:.64,top:3.6,count:30},{x:-.13,w:.28,top:4.2,count:14}],
+  observations:[{end:.20,name:'閉塞前線の前方',text:'層状の雲が広がることがある。'},{end:.57,name:'閉塞前線の通過',text:'暖気が持ち上げられ、乱層雲などから雨。発達した雲が混じることもある。'},{end:1.01,name:'前線通過後',text:'地表には冷たい空気が残る。'}]}
+};
+const params=new URLSearchParams(location.search);
+const initialFront=Object.prototype.hasOwnProperty.call(fronts,params.get('front'))?params.get('front'):'warm';
+const state={type:initialFront,occlusionMode:params.get('occlusion')==='passage'?'passage':'formation',p:clamp(Number(params.get('p'))||0,0,1),playing:false,names:true,flow:true,rain:true,focus:null,size:.25,ar:false,placed:true,rotation:0};
+let root,groups={},formationModel;
+let lastTime=0,clock=0;
+const colorHex=x=>'#'+x.toString(16).padStart(6,'0');
+function label(text,w=.44,h=.105,accent='#e6f4ff'){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=132;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='rgba(10,29,43,.94)';ctx.fillRect(5,5,502,122);ctx.strokeStyle=accent;ctx.lineWidth=5;ctx.strokeRect(5,5,502,122);
+ ctx.font='bold 54px sans-serif';ctx.fillStyle='#f3fbff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,67,480);
+ const tex=new T.CanvasTexture(canvas);if(T.SRGBColorSpace!==undefined)tex.colorSpace=T.SRGBColorSpace;else if(T.sRGBEncoding!==undefined)tex.encoding=T.sRGBEncoding;
+ const s=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));s.scale.set(w,h,1);s.renderOrder=40;return s;
+}
+function rod(a,b,r,color,opacity=1){
+ const va=new T.Vector3(...a),vb=new T.Vector3(...b),d=vb.clone().sub(va),n=d.length();
+ const m=new T.Mesh(new T.CylinderGeometry(r,r,n,8),new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1}));
+ m.position.copy(va).add(vb).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m;
+}
+function polyArea(points,color){
+ const shape=new T.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],Y(p[1])):shape.moveTo(p[0],Y(p[1])));shape.closePath();
+ const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:DEPTH,bevelEnabled:false,steps:1}),new T.MeshBasicMaterial({color,transparent:true,opacity:.20,depthWrite:false,side:T.DoubleSide}));
+ mesh.position.z=-DEPTH/2;mesh.renderOrder=0;return mesh;
+}
+function surface(points,color){
+ const g=new T.Group();for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1];const v=[a[0],Y(a[1]),-DEPTH/2,b[0],Y(b[1]),-DEPTH/2,b[0],Y(b[1]),DEPTH/2,a[0],Y(a[1]),DEPTH/2];
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+  g.add(new T.Mesh(geo,new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,opacity:.36,depthWrite:false})));
+  for(let z of [-DEPTH/2,DEPTH/2])g.add(rod([a[0],Y(a[1]),z],[b[0],Y(b[1]),z],.011,color));
+ }return g;
+}
+let randSeed=4789;
+function rand(){randSeed=(1664525*randSeed+1013904223)>>>0;return randSeed/4294967296;}
+const cloudGeo=T?new T.SphereGeometry(1,16,12):null;
+const cloudMats={};
+function blob(g,x,y,z,sx,sy,sz,color,transparent=1){
+ const key=color+'_'+transparent;
+ if(!cloudMats[key])cloudMats[key]=new T.MeshStandardMaterial({color,roughness:1,metalness:0,transparent:transparent<1,opacity:transparent,depthWrite:transparent===1});
+ const m=new T.Mesh(cloudGeo,cloudMats[key]);m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;
+}
+function buildCloud(spec){
+ const g=new T.Group(),y=Y(spec.h),w=spec.w;g.position.set(spec.x,y,.30);
+ if(spec.id==='ci'){
+  for(let i=0;i<7;i++){const m=blob(g,(rand()-.5)*w,.015*(rand()-.5),(rand()-.5)*.12,w*(.20+rand()*.17),.010+rand()*.012,.024,0xf1f6ff,.74);m.rotation.z=.12+rand()*.25;}
+ }else if(spec.id==='cs'||spec.id==='as'||spec.id==='ns'){
+  const ns=spec.id==='ns',as=spec.id==='as',color=ns?0x94a8b8:as?0xdce6ef:0xf3f9ff;
+  const thick=ns?.064:as?.036:.015,trans=ns||as?1:.73;
+  for(let i=0;i<10;i++){const x=(i/9-.5)*w*.85;blob(g,x,(rand()-.5)*thick,(rand()-.5)*.18,w*.24,thick*(.65+rand()*.65),.09+rand()*.035,color,trans);}
+  if(ns)for(let i=0;i<4;i++)blob(g,(i/3-.5)*w*.76,.06,(rand()-.5)*.08,w*.24,.060,.105,0xc5d1db);
+ }else if(spec.id==='cu'){
+  for(let i=0;i<8;i++)blob(g,(rand()-.5)*w*.80,(rand()-.34)*.13,(rand()-.5)*.17,w*(.17+rand()*.12),.05+rand()*.07,.075+rand()*.035,0xf4f8ff);
+  for(let i=0;i<3;i++)blob(g,(i/2-.5)*w*.55,-.05,0,w*.23,.035,.09,0x9fb2c2);
+ }else if(spec.id==='cb'){
+  const base=Y(spec.base)-y,top=Y(spec.top)-y;
+  for(let i=0;i<15;i++){const t=i/14,yy=base+(top-base)*t;const xx=(rand()-.5)*w*.35;blob(g,xx,yy,(rand()-.5)*.14,w*(.20+rand()*.10),.065+rand()*.055,.10+rand()*.045,t<.20?0x9bafbd:0xf3f8ff);}
+  for(let i=0;i<7;i++)blob(g,(i/6-.5)*w*.92,top-.04+(rand()-.5)*.035,0,w*.24,.044+rand()*.033,.125,0xf4f8ff);
+  for(let i=0;i<4;i++)blob(g,(i/3-.5)*w*.60,base,0,w*.21,.047,.115,0x849baa);
+ }
+ const tag=label(cloudTypes[spec.id].name,spec.id==='cb'?.45:.39,.10);tag.position.set(spec.lx,Y(spec.lh),.55);
+ const leader=rod([spec.x,y,.38],[spec.lx,Y(spec.lh)-.052,.53],.003,0xe8f8ff,.68);
+ return {id:spec.id,g,tag,leader};
+}
+function makeFlow(spec){
+ const g=new T.Group(),pts=spec.points.map(p=>new T.Vector3(p[0],Y(p[1]),.28));let total=0;
+ const segments=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],vec=b.clone().sub(a),length=vec.length();segments.push({a,b,length,start:total});total+=length;g.add(rod(a.toArray(),b.toArray(),.008,spec.color,.93));const dir=vec.clone().normalize();const head=new T.ArrowHelper(dir,a.clone().lerp(b,.54),Math.min(.15,length*.43),spec.color,.06,.046);g.add(head);}
+ const dots=[];for(let i=0;i<7;i++){const dot=new T.Mesh(new T.SphereGeometry(.017,10,8),new T.MeshBasicMaterial({color:spec.color}));g.add(dot);dots.push(dot);}
+ return {g,dots,segments,total};
+}
+function flowPoint(flow,p){const distance=p*flow.total,seg=flow.segments.find(q=>distance<=q.start+q.length)||flow.segments[flow.segments.length-1];return seg.a.clone().lerp(seg.b,clamp((distance-seg.start)/seg.length,0,1));}
+function makeRain(spec){
+ const g=new T.Group(),segments=[];
+ for(let i=0;i<spec.count;i++){const x=spec.x+(rand()-.5)*spec.w,z=.32+rand()*.18,phase=rand();const drop=rod([0,0,0],[.012,-.07,0],.0034,0x80d8ff,.78);g.add(drop);segments.push({drop,x,z,phase});}
+ return {g,segments,top:Y(spec.top)};
+}
+// 寒冷型閉塞の断面を連続的に変形する。高さ・横距離・時間は学習用の別々の縮尺。
+const OCC_CATCH=.58;
+const lerp=(a,b,t)=>a+(b-a)*t;
+function formationGeometry(progress){
+ const p=clamp(progress,0,1),joined=p>=OCC_CATCH;
+ const chase=clamp(p/OCC_CATCH,0,1),rise=clamp((p-OCC_CATCH)/(1-OCC_CATCH),0,1);
+ const lift=rise*rise*(3-2*rise);
+ const contact=.12+.12*rise;
+ const c=joined?contact:lerp(-.98,.12,chase),w=joined?contact:lerp(-.20,.12,chase);
+ const h=3.8*lift,jc=c-.27*lift,jw=w-.27*lift;
+ const coldTop=Math.max(MIN_X+.018,jc-.77*(12-h)/8.2);
+ const warmTop=h+(MAX_X-jw)*(4.5/1.37);
+ return {p,joined,chase,rise,lift,c,w,jc,jw,h,coldTop,warmTop,gap:Math.max(0,w-c),
+  cold:[[MIN_X,0],[c,0],[jc,h],[coldTop,12],[MIN_X,12]],
+  warm:[[jc,h],[jw,h],[MAX_X,warmTop],[MAX_X,12],[coldTop,12]],
+  cool:[[w,0],[MAX_X,0],[MAX_X,warmTop],[jw,h]],
+  coldLine:[[jc,h],[coldTop,12]],warmLine:[[jw,h],[MAX_X,warmTop]],occludedLine:[[c,0],[jc,h]]};
+}
+const formationStages=[
+ {end:.37,name:'1. 2つの前線が進む',text:'速い寒冷前線が、ゆっくり進む温暖前線に追いつこうとする。'},
+ {end:OCC_CATCH,name:'2. 暖域が狭くなる',text:'地表の暖気をはさむ2つの前線の間隔が縮まる。'},
+ {end:.81,name:'3. 追いついて閉塞する',text:'地表で2つの前線が合流し、後方の寒気が暖気の下にもぐりこむ。'},
+ {end:1.01,name:'4. 暖気が持ち上げられる',text:'暖気が地表から離れ、地表では冷たい空気同士が接する。'}
+];
+function isFormation(){return state.type==='occluded'&&state.occlusionMode==='formation';}
+// 固定数の頂点を更新し、毎フレームの形状作り直しを避ける。
+function changingArea(count,color){
+ const g=new T.BufferGeometry(),data=new Float32Array(count*6),position=new T.BufferAttribute(data,3);
+ g.setAttribute('position',position);
+ const index=[];
+ for(let i=1;i<count-1;i++){index.push(0,i+1,i,count,count+i,count+i+1);}
+ for(let i=0;i<count;i++){const j=(i+1)%count;index.push(i,j,count+j,i,count+j,count+i);}
+ g.setIndex(index);
+ const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity:.20,depthWrite:false,side:T.DoubleSide}));
+ mesh.frustumCulled=false;
+ return {mesh,update(points){
+  for(let i=0;i<count;i++){const [x,h]=points[i];for(let side=0;side<2;side++){const k=(side*count+i)*3;data[k]=x;data[k+1]=Y(h);data[k+2]=(side-.5)*DEPTH;}}
+  position.needsUpdate=true;
+ }};
+}
+function changingRod(radius,color,opacity=1){
+ const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,1,8),new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1}));
+ const a=new T.Vector3(),b=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
+ return {mesh,update(from,to){
+  a.set(...from);b.set(...to);dir.copy(b).sub(a);const len=dir.length();mesh.visible=len>.0001;
+  if(!mesh.visible)return;
+  mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.scale.y=len;mesh.quaternion.setFromUnitVectors(up,dir.normalize());
+ }};
+}
+function changingSurface(color){
+ const g=new T.Group(),geo=new T.BufferGeometry(),data=new Float32Array(12),positions=new T.BufferAttribute(data,3);
+ geo.setAttribute('position',positions);geo.setIndex([0,1,2,0,2,3]);
+ const face=new T.Mesh(geo,new T.MeshBasicMaterial({color,side:T.DoubleSide,transparent:true,opacity:.38,depthWrite:false}));
+ face.frustumCulled=false;g.add(face);
+ const edges=[changingRod(.011,color),changingRod(.011,color)];edges.forEach(r=>g.add(r.mesh));
+ return {g,update(points){
+  const [a,b]=points,ay=Y(a[1]),by=Y(b[1]),back=-DEPTH/2,front=DEPTH/2;
+  data.set([a[0],ay,back,b[0],by,back,b[0],by,front,a[0],ay,front]);positions.needsUpdate=true;
+  g.visible=Math.hypot(a[0]-b[0],ay-by)>.0001;
+  edges[0].update([a[0],ay,back],[b[0],by,back]);edges[1].update([a[0],ay,front],[b[0],by,front]);
+ }};
+}
+function changingFlow(color){
+ const g=new T.Group(),segments=Array.from({length:2},()=>changingRod(.008,color,.94));
+ const arrows=segments.map(()=>new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(),.14,color,.055,.043));
+ const dots=Array.from({length:7},()=>new T.Mesh(new T.SphereGeometry(.015,9,7),new T.MeshBasicMaterial({color})));
+ segments.forEach(s=>g.add(s.mesh));g.add(...arrows,...dots);
+ return {g,update(points,time){
+  const ps=points.map(([x,h])=>new T.Vector3(x,Y(h),.29)),lengths=[];
+  for(let i=0;i<2;i++){
+   const a=ps[i],b=ps[i+1],d=b.clone().sub(a),len=d.length();lengths.push(len);
+   segments[i].update(a.toArray(),b.toArray());
+   const arrow=arrows[i];arrow.visible=len>.035;
+   if(arrow.visible){arrow.position.copy(a).lerp(b,.49);arrow.setDirection(d.normalize());arrow.setLength(Math.min(.14,len*.44),Math.min(.055,len*.19),Math.min(.043,len*.16));}
+  }
+  const total=lengths[0]+lengths[1];dots.forEach((dot,i)=>{
+   dot.visible=total>.001;if(!dot.visible)return;
+   const d=((time*.27+i/dots.length)%1)*total,j=d<=lengths[0]?0:1,local=d-(j?lengths[0]:0);
+   dot.position.copy(ps[j]).lerp(ps[j+1],clamp(local/Math.max(.00001,lengths[j]),0,1));
+  });
+ }};
+}
+function createFormationModel(){
+ const g=new T.Group();root.add(g);
+ const areas={cold:changingArea(5,C.cold),warm:changingArea(5,C.warm),cool:changingArea(4,C.cool)};
+ Object.values(areas).forEach(a=>g.add(a.mesh));
+ const surfaces={cold:changingSurface(C.coldFront),warm:changingSurface(C.warmFront),occluded:changingSurface(C.occluded)};
+ Object.values(surfaces).forEach(s=>g.add(s.g));
+ const airTags={
+  cold:label('より冷たい空気',.65,.10,colorHex(C.cold)),
+  warm:label('暖気',.35,.10,colorHex(C.warm)),
+  cool:label('冷たい空気',.49,.10,colorHex(C.cool)),
+  coldFront:label('寒冷前線',.46,.095,colorHex(C.coldFront)),
+  warmFront:label('温暖前線',.46,.095,colorHex(C.warmFront)),
+  closedFront:label('閉塞前線',.49,.10,colorHex(C.occluded))
+ };
+ Object.values(airTags).forEach(tag=>g.add(tag));
+ const junction=new T.Mesh(new T.SphereGeometry(.030,12,10),new T.MeshBasicMaterial({color:C.occluded}));
+ g.add(junction);
+ const raisedWarm=new T.Mesh(new T.SphereGeometry(.026,12,10),new T.MeshBasicMaterial({color:C.warm}));g.add(raisedWarm);
+ const flow={cold:changingFlow(C.cold),warm:changingFlow(C.warm),cool:changingFlow(C.cool)};
+ Object.values(flow).forEach(f=>g.add(f.g));
+ const clouds=fronts.occluded.clouds.map(spec=>{
+  const c=buildCloud(spec);c.movingLeader=changingRod(.003,0xe8f8ff,.68);g.add(c.g,c.tag,c.movingLeader.mesh);return c;
+ });
+ const rains=fronts.occluded.rains.map(spec=>makeRain(spec));rains.forEach(r=>g.add(r.g));
+ return {g,areas,surfaces,airTags,junction,raisedWarm,flow,clouds,rains};
+}
+function updateFormation(){
+ const m=formationModel,f=formationGeometry(state.p);
+ if(!m)return;
+ for(const key of ['cold','warm','cool'])m.areas[key].update(f[key]);
+ m.surfaces.cold.update(f.coldLine);m.surfaces.warm.update(f.warmLine);m.surfaces.occluded.update(f.occludedLine);
+ m.junction.visible=f.joined;m.junction.position.set(f.c,Y(0),.285);
+ m.raisedWarm.visible=f.joined;m.raisedWarm.position.set(f.jc,Y(f.h+.1),.29);
+ const t=m.airTags;
+ t.cold.position.set(lerp(MIN_X,f.c,.45),Y(1.55),.40);
+ t.cool.position.set(lerp(f.w,MAX_X,.72),Y(.75),.40);
+ const warmX=f.joined?f.jc+.16:(f.jc+f.jw)/2;
+ t.warm.position.set(warmX,Y(f.h+1.05),.43);
+ t.coldFront.visible=t.warmFront.visible=!f.joined;
+ t.coldFront.position.set(f.c-.14,Y(2.45),.53);
+ t.warmFront.position.set(f.w+.18,Y(.80),.53);
+ t.closedFront.visible=f.joined;t.closedFront.position.set(f.c+.13,Y(.74),.53);
+ const coldEnd=f.c-.06,coldStart=Math.max(MIN_X+.04,coldEnd-.56);
+ m.flow.cold.update([[coldStart,.55],[(coldStart+coldEnd)/2,.55],[coldEnd,.55]],clock);
+ const coolStart=f.w+.10,coolEnd=Math.min(MAX_X-.05,f.w+.72);
+ m.flow.cool.update([[coolStart,.36],[(coolStart+coolEnd)/2,.36],[coolEnd,.36]],clock*.58);
+ const startX=f.joined?f.jc+.035:(f.c+f.w)*.5,startH=f.h+.25;
+ m.flow.warm.update([[startX,startH],[f.jw+.20,f.h+2.0],[f.jw+.50,Math.min(11.8,f.h+5.1)]],clock);
+ Object.values(m.flow).forEach(a=>a.g.visible=state.flow);
+ const nsX=f.jw+.51,nsH=f.h+lerp(2.55,1.7,f.lift),asX=f.jw+.99,asH=f.h+5.1,cbX=f.jc+lerp(.14,-.10,f.lift);
+ const cbBase=lerp(1.1,4.2,f.lift),cbScale=(10.6-cbBase)/(10.6-4.2),cbY=Y(cbBase)+(Y(7.3)-Y(4.2))*cbScale;
+ for(const c of m.clouds){
+  let x,y,tx,ty;
+  if(c.id==='ns'){x=nsX;y=Y(nsH);tx=nsX-.08;ty=Y(nsH+1.45);}
+  else if(c.id==='as'){x=asX;y=Y(asH);tx=asX-.04;ty=Y(asH+1.30);}
+  else{x=cbX;y=cbY;tx=clamp(cbX-.56,MIN_X+.22,MAX_X-.22);ty=Y(9.3);c.g.scale.y=cbScale;}
+  c.g.position.set(x,y,.30);c.tag.position.set(tx,ty,.55);
+  c.movingLeader.update([x,y,.38],[tx,ty-.052,.53]);c.tag.visible=state.names&&(!state.focus||state.focus===c.id);
+  c.movingLeader.mesh.visible=c.tag.visible;
+ }
+ const rainChanges=[{dx:nsX-.48,top:Y(Math.max(.7,nsH-1.1))},{dx:cbX+.13,top:Y(cbBase)}];
+ m.rains.forEach((r,i)=>{r.g.visible=state.rain;r.g.position.x=rainChanges[i].dx;r.top=rainChanges[i].top;
+  r.segments.forEach(d=>d.drop.position.set(d.x,.075+(r.top-.075)*(1-((clock*.9+d.phase)%1)),d.z));
+ });
+}
+
+function buildAll(){
+ root=new T.Group();
+ const base=new T.Mesh(new T.BoxGeometry(2.85,.05,.80),new T.MeshStandardMaterial({color:0x50777b,roughness:.92}));base.position.set(0,.004,0);root.add(base);
+ const frontDir=new T.ArrowHelper(new T.Vector3(1,0,0),new T.Vector3(-.60,.04,.66),1.2,0xffdc81,.10,.07);root.add(frontDir);
+ const directionLabel=label('前線の進む向き',.61,.10,'#ffdc81');directionLabel.position.set(0,.04,.75);root.add(directionLabel);
+ const ruler=new T.Group();root.add(ruler);
+ ruler.add(rod([1.49,Y(0),.03],[1.49,Y(12),.03],.008,0xeaf6ff));
+ for(let h=0;h<=12;h+=2){
+  ruler.add(rod([1.49,Y(h),.03],[1.56,Y(h),.03],.006,0xeaf6ff));const tick=label(h+' km',.22,.065);tick.position.set(1.70,Y(h),.05);ruler.add(tick);
+ }
+ const axisLabel=label('高さ',.26,.08);axisLabel.position.set(1.64,Y(12)+.08,.05);root.add(axisLabel);
+ for(const [key,spec] of Object.entries(fronts)){
+  const g=new T.Group();root.add(g);
+  spec.areas.forEach(a=>g.add(polyArea(a.points,a.color)));
+  spec.surfaces.forEach(a=>g.add(surface(a.points,a.color)));
+  for(const a of spec.air){const s=label(a.text,a.text.length>=7?.68:.46,.10,colorHex(a.color));s.position.set(a.x,Y(a.h),-.02);g.add(s);}
+  const flow=spec.flows.map(makeFlow);flow.forEach(f=>g.add(f.g));
+  const clouds=spec.clouds.map(buildCloud);clouds.forEach(c=>g.add(c.g,c.tag,c.leader));
+  const rains=spec.rains.map(makeRain);rains.forEach(r=>g.add(r.g));
+  const point=new T.Group();const ring=new T.Mesh(new T.TorusGeometry(.085,.012,8,24),new T.MeshBasicMaterial({color:0xffd775}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;point.add(ring);
+  for(let i=0;i<13;i++)point.add(rod([0,Y(i*.92),.46],[0,Y(i*.92+.43),.46],.004,0xffdc81,.8));
+  const marker=label('観察地点',.38,.09,'#ffdc81');marker.position.set(0,.075,.52);point.add(marker);g.add(point);
+  groups[key]={g,clouds,flow,rains,point};
+ }
+ formationModel=createFormationModel();
+}
+function applyModel(){
+ if(!root)return;
+ root.scale.setScalar(state.size);
+ root.position.y=.025*state.size;root.rotation.y=state.rotation*Math.PI/180;
+ const forming=isFormation();
+ if(formationModel){formationModel.g.visible=forming;if(forming)updateFormation();}
+ for(const [key,a] of Object.entries(groups)){
+  a.g.visible=state.type===key&&!forming;if(!a.g.visible)continue;
+  a.point.position.x=1.25-2.50*state.p;
+  for(const c of a.clouds){c.tag.visible=state.names&&(!state.focus||state.focus===c.id);c.leader.visible=c.tag.visible;}
+  for(const f of a.flow){f.g.visible=state.flow;for(let i=0;i<f.dots.length;i++)f.dots[i].position.copy(flowPoint(f,(clock*.28+i/f.dots.length)%1));}
+  for(const r of a.rains){r.g.visible=state.rain;for(const d of r.segments)d.drop.position.set(d.x,.075+(r.top-.075)*(1-((clock*.9+d.phase)%1)),d.z);}
+ }
+}
+let lastUI=-10000;
+function step(t){
+ if(!lastTime)lastTime=t;const dt=Math.min(.1,Math.max(0,(t-lastTime)/1000));lastTime=t;
+ if(state.playing&&(!state.ar||state.placed)){clock+=dt;state.p=Math.min(1,state.p+dt/18);if(state.p>=1)state.playing=false;}
+ applyModel();if(t-lastUI>100){updateUI(false);lastUI=t;}
+}
+function message(s){$('message').textContent=s;$('message').hidden=!s;}
+function updateUI(rebuild=false){
+ const f=fronts[state.type],forming=isFormation(),stages=forming?formationStages:f.observations,obs=stages.find(x=>state.p<x.end)||stages[stages.length-1];
+ $('frontName').textContent=f.name;$('stage').textContent=obs.name+' ｜ '+obs.text;$('summary').textContent=forming?'寒冷前線が温暖前線より速く進み、追いつく様子を観察します。橙色の暖気が地表から上へ持ち上がることに注目しよう。寒冷型閉塞の模式例です。':f.summary;
+ $('observation').textContent=obs.name+'：'+obs.text;$('progress').value=state.p;$('play').textContent=state.playing?'Ⅱ 一時停止':state.p>=1?'▶ もう一度':forming?'▶ 形成を再生':'▶ 通過を再生';
+ for(const id of ['warm','cold','occluded'])$(id).setAttribute('aria-pressed',String(id===state.type));
+ $('coolLegend').hidden=state.type!=='occluded';
+ $('occlusionModes').hidden=state.type!=='occluded';
+ $('formationView').setAttribute('aria-pressed',String(forming));
+ $('passageView').setAttribute('aria-pressed',String(state.occlusionMode==='passage'));
+ $('observerLegend').hidden=forming;$('occlusionLegend').hidden=!forming;
+ $('timelineTitle').textContent=forming?'閉塞前線ができるまで':'前線通過の観察';
+ $('rangeStart').textContent=forming?'2つの前線':'接近前';$('rangeEnd').textContent=forming?'閉塞前線':'通過後';
+ $('progress').setAttribute('aria-label',forming?'閉塞前線の形成の進み具合':'前線通過の進み具合');
+ $('progressNote').textContent=forming?'青い寒冷前線が赤い温暖前線に追いつくと、地表に紫の閉塞前線ができ、暖気が上へ移動します。スライダーで止めながら観察できます。':'模型では前線を固定し、黄色い観察地点が移動して通過時の変化を示します。';
+ $('stageJumps').hidden=!forming;
+ for(const [id,active] of [['jumpStart',state.p<.001],['jumpContact',Math.abs(state.p-OCC_CATCH)<.001],['jumpClosed',state.p>=.999]])$(id).setAttribute('aria-current',String(forming&&active));
+ for(const [id,k] of [['names','names'],['flow','flow'],['rain','rain']]){$(id).setAttribute('aria-pressed',String(state[k]));$(id).textContent=({names:'雲名',flow:'気流',rain:'雨'}[id])+'：'+(state[k]?'表示':'非表示');}
+ $('sizeLabel').textContent='表示サイズ：'+state.size.toFixed(2)+'倍';
+ $('rotateView').textContent='模型を左右に回転：'+state.rotation+'°';
+ $('play').disabled=state.ar&&!state.placed;
+ if(rebuild){
+  $('cloudCards').replaceChildren();
+  for(const c of f.clouds){const type=cloudTypes[c.id],b=document.createElement('button');b.type='button';b.dataset.id=c.id;b.append(document.createTextNode(type.name));const small=document.createElement('small');small.textContent=type.kana;b.append(small);b.onclick=()=>{state.focus=state.focus===c.id?null:c.id;state.names=true;updateUI(true);applyModel();};if(state.focus===c.id)b.classList.add('active');$('cloudCards').append(b);}
+  $('cloudInfo').textContent=state.focus?cloudTypes[state.focus].detail:'雲名をタップすると、模型内でその雲の名前を強調できます。';
+ }
+}
+function togglePanel(force){const closed=$('panel').classList.toggle('collapsed',force);$('togglePanel').textContent=closed?'操作を開く ＋':'操作を小さく −';$('togglePanel').setAttribute('aria-expanded',String(!closed));}
+$('togglePanel').onclick=()=>togglePanel(!$('panel').classList.contains('collapsed'));
+for(const key of Object.keys(fronts))$(key).onclick=()=>{state.type=key;state.focus=null;state.p=0;state.playing=false;clock=0;updateUI(true);applyModel();};
+function setOcclusionMode(mode){
+ state.occlusionMode=mode;state.focus=null;state.p=0;state.playing=false;clock=0;updateUI(true);applyModel();
+}
+$('formationView').onclick=()=>setOcclusionMode('formation');
+$('passageView').onclick=()=>setOcclusionMode('passage');
+for(const [id,p] of [['jumpStart',0],['jumpContact',OCC_CATCH],['jumpClosed',1]])$(id).onclick=()=>{state.p=p;clock=p*18;state.playing=false;updateUI();applyModel();};
+$('play').onclick=()=>{if(state.ar&&!state.placed)return;if(state.p>=1){state.p=0;clock=0;}state.playing=!state.playing;updateUI();};
+$('reset').onclick=()=>{state.playing=false;state.p=0;clock=0;updateUI();applyModel();};
+$('progress').oninput=e=>{state.p=Number(e.target.value);clock=state.p*18;state.playing=false;updateUI();applyModel();};
+for(const k of ['names','flow','rain'])$(k).onclick=()=>{state[k]=!state[k];updateUI();applyModel();};
+$('size').oninput=e=>{state.size=Number(e.target.value);updateUI();applyModel();};
+$('rotateView').onclick=()=>{state.rotation=(state.rotation+90)%360;applyModel();updateUI();};
+function setStatus(text,kind=''){$('mode').textContent=text;$('mode').className=kind;}
+// 共通マーカーレスARランタイム。教材の計算・模型と、追跡・配置を分離する。
+// 8th Wall Distributed Engine Binary (SLAM) + Three.js。床面は追跡空間のy=0から推定する。
+function createWorldViewer(config){
+ const T=window.THREE, $w=id=>document.getElementById(id);
+ const canvas=$w('arCanvas'),view=$w('previewView'),cross=$w('worldCrosshair');
+ let root,renderer,scene,camera,arCamera,frame=0,observer,timeout,mode='preview',placed=false,normal=false,ready=false,usedSession=false,epoch=0,last=0;
+ let orbitYaw=.14,orbitPitch=.13,zoom=1,fitDistance=4;
+ const setStatus=config.status,showHint=config.hint;
+ const geometry=config.geometry,baseScale=config.defaultScale;
+ const track=value=>config.track(value,mode==='ar');
+ function controls(){
+  const action=$w('worldAction'),close=$w('worldClose');
+  action.textContent=mode==='preview'?(usedSession?'再読み込みしてAR':'▶ ARを開始'):mode==='starting'?'AR準備中…':placed?'置き直す':'ここに置く';
+  action.disabled=mode==='starting'||(mode==='ar'&&!placed&&(!ready||!normal));
+  close.hidden=mode==='preview';close.disabled=false;
+  cross.hidden=mode!=='ar'||placed;
+ }
+ function lights(s){
+  const a=new T.HemisphereLight(0xf5fbff,0x7894a2,1.32),b=new T.DirectionalLight(0xffffff,1.12);b.position.set(-3,5,4);s.add(a,b);
+ }
+ function resize(){
+  if(!renderer||mode!=='preview')return;
+  const panel=$w('panel').getBoundingClientRect(),head=document.querySelector('header').getBoundingClientRect();
+  const side=innerWidth>innerHeight&&innerHeight<=620&&panel.left>innerWidth*.45;
+  const top=Math.max(54,head.bottom),w=Math.max(180,Math.round(side?panel.left-8:innerWidth)),h=Math.max(110,Math.round(side?innerHeight-top-8:panel.top-top-6));
+  Object.assign(view.style,{left:'0px',top:top+'px',width:w+'px',height:h+'px'});
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  const t=Math.tan(44*Math.PI/360);
+  fitDistance=Math.max(geometry.width*baseScale*.58/(t*camera.aspect),geometry.height*baseScale*.60/t,1.15);
+ }
+ function tick(time){
+  const delta=last?Math.min(100,Math.max(0,time-last)):0;last=time;config.tick(time,delta);
+ }
+ function startPreview(){
+  mode='preview';placed=normal=ready=false;last=0;track(true);
+  root.visible=true;root.position.set(0,0,0);root.rotation.set(0,0,0);
+  view.hidden=false;canvas.hidden=true;
+  scene=new T.Scene();scene.background=new T.Color(0x132d42);lights(scene);scene.add(root);
+  camera=new T.PerspectiveCamera(44,innerWidth/innerHeight,.035,100);
+  renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));
+  if(T.SRGBColorSpace!==undefined)renderer.outputColorSpace=T.SRGBColorSpace;else if(T.sRGBEncoding!==undefined)renderer.outputEncoding=T.sRGBEncoding;
+  view.replaceChildren(renderer.domElement);resize();window.addEventListener('resize',resize);
+  if(window.ResizeObserver){observer=new ResizeObserver(resize);observer.observe($w('panel'));}
+  const grid=new T.GridHelper(16,40,0x35586c,0x234251);grid.position.y=-.01;scene.add(grid);
+  const el=renderer.domElement,pointers=new Map();let lastPinch=null;
+  el.addEventListener('pointerdown',e=>{el.setPointerCapture?.(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});lastPinch=null;});
+  el.addEventListener('pointermove',e=>{
+   if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size===1){orbitYaw-=(e.clientX-old.x)*.008;orbitPitch=Math.max(-.10,Math.min(1.1,orbitPitch+(e.clientY-old.y)*.006));}
+   if(pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(lastPinch&&d>0)zoom=Math.max(.4,Math.min(3.8,zoom*d/lastPinch));lastPinch=d;}
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(name,e=>{pointers.delete(e.pointerId);lastPinch=null;});
+  el.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.4,Math.min(3.8,zoom*Math.exp(-e.deltaY*.001)));},{passive:false});
+  function draw(t){
+   if(mode==='ar'||!renderer)return;
+   tick(t);
+   const aim=new T.Vector3(0,geometry.height*config.scale()*.46,0),d=fitDistance/zoom;
+   camera.position.set(aim.x+d*Math.sin(orbitYaw)*Math.cos(orbitPitch),aim.y+d*Math.sin(orbitPitch),d*Math.cos(orbitYaw)*Math.cos(orbitPitch));
+   camera.lookAt(aim);renderer.render(scene,camera);frame=requestAnimationFrame(draw);
+  }
+  frame=requestAnimationFrame(draw);setStatus('3D観察');controls();config.refresh();
+ }
+ function stopPreview(){
+  cancelAnimationFrame(frame);window.removeEventListener('resize',resize);observer?.disconnect();observer=null;
+  if(renderer){renderer.dispose();renderer.domElement.remove();renderer=null;}
+  view.hidden=true;
+ }
+ function fail(e){
+  if(mode==='preview')return;
+  console.error('AR:',e);const ran=usedSession;mode='preview';epoch++;clearTimeout(timeout);
+  if(ran&&window.XR8)try{XR8.stop();}catch(err){}
+  canvas.hidden=true;cross.hidden=true;
+  try{if(!renderer)startPreview();else{track(true);setStatus('3D観察');controls();config.refresh();}}catch(err){console.error(err);setStatus('表示エラー','error');}
+  showHint('ARを開始できませんでした。Safari・通信・カメラとモーションの許可を確認してください。3D表示は引き続き使えます。');
+ }
+ function closeAR(){
+  if(mode==='preview')return;
+  mode='preview';epoch++;clearTimeout(timeout);
+  if(usedSession&&window.XR8)try{XR8.stop();}catch(e){}
+  if(renderer){track(true);setStatus('3D観察');controls();config.refresh();}
+  else startPreview();
+  showHint('3D表示に戻りました。');
+ }
+ function setCanvasSize(){
+  const dpr=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);
+ }
+ function initAR(token){
+  if(token!==epoch||mode!=='starting')return;
+  try{
+   if(!window.XR8?.Threejs||!XR8.XrController||!XR8.GlTextureRenderer)throw Error('XR engine not ready');
+   stopPreview();mode='ar';usedSession=true;placed=normal=ready=false;last=0;track(false);
+   root.visible=false;root.position.set(0,0,0);root.rotation.set(0,0,0);
+   canvas.hidden=false;setCanvasSize();controls();setStatus('AR起動中');showHint('カメラ起動中。周囲をゆっくり映してください。');
+   XR8.XrController.configure({disableWorldTracking:false,scale:'absolute'});
+   XR8.addCameraPipelineModules([
+    XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),
+    {name:'lesson-world-viewer',
+     onStart:()=>{
+      if(token!==epoch||mode!=='ar')return;
+      clearTimeout(timeout);const {scene:sc,camera:cam}=XR8.Threejs.xrScene();arCamera=cam;
+      lights(sc);sc.add(root);arCamera.position.set(0,1.5,0);
+      XR8.XrController.updateCameraProjectionMatrix({origin:arCamera.position,facing:arCamera.quaternion});
+      ready=true;setStatus('床を探しています');showHint('模様のある床や周囲をゆっくり映してください。');config.collapse();controls();
+     },
+     onUpdate:({processCpuResult}={})=>{
+      if(token!==epoch||mode!=='ar')return;
+      const tracking=processCpuResult?.reality?.trackingStatus;
+      if(tracking){
+       const ok=tracking==='NORMAL',changed=normal!==ok;normal=ok;
+       if(changed){
+        track(placed&&normal);last=0;
+        setStatus(placed?(ok?'AR配置済み':'追跡調整中'):(ok?'配置可能':'床を探しています'),placed&&ok?'ok':'');
+        showHint(placed?(ok?'':'追跡が不安定です。端末をゆっくり動かしてください。'):(ok?'画面中央の丸を置きたい床に合わせて「ここに置く」を押してください。':'床や周囲をゆっくり映してください。'));
+        controls();config.refresh();
+       }
+      }
+      tick(performance.now());
+     },
+     onException:e=>{if(token===epoch)fail(e);}
+    }
+   ]);
+   timeout=setTimeout(()=>{if(token===epoch&&mode==='ar'&&!ready)fail(Error('AR start timeout'));},45000);
+   XR8.run({canvas,allowedDevices:XR8.XrConfig.device().ANY});
+  }catch(e){fail(e);}
+ }
+ function startAR(){
+  if(usedSession){location.reload();return;}
+  if(!window.XR8?.Threejs||!XR8.XrController){showHint('ARエンジンの読み込み中です。少し待ってもう一度押してください。通信環境も確認してください。');return;}
+  if(location.protocol!=='https:'&&location.hostname!=='localhost'){showHint('ARにはHTTPSで公開したページが必要です。GitHub PagesのURLをSafariで開いてください。');return;}
+  mode='starting';const token=++epoch;controls();showHint('カメラ・モーションの使用を許可してください。');
+  let permission=Promise.resolve('granted');
+  try{
+   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')permission=DeviceOrientationEvent.requestPermission();
+   else if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')permission=DeviceMotionEvent.requestPermission();
+  }catch(e){fail(e);return;}
+  Promise.resolve(permission).then(v=>{if(token!==epoch)return;if(v!=='granted')throw Error('motion permission denied');initAR(token);}).catch(e=>{if(token===epoch)fail(e);});
+ }
+ function place(){
+  if(mode!=='ar'||!ready||!normal||!arCamera)return;
+  arCamera.updateMatrixWorld(true);
+  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(0,.04),arCamera);
+  const hit=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
+  if(!hit||arCamera.position.distanceTo(hit)>8||arCamera.position.distanceTo(hit)<.35){showHint('画面中央を少し手前の床に向けて、もう一度「ここに置く」を押してください。');return;}
+  root.position.copy(hit);root.rotation.y=Math.atan2(arCamera.position.x-hit.x,arCamera.position.z-hit.z);
+  root.visible=true;placed=true;track(true);last=0;setStatus('AR配置済み','ok');controls();config.refresh();config.collapse();
+  showHint('模型を配置しました。ゆっくり周りから観察し、大きさは操作パネルで変更できます。');
+  const t=epoch;setTimeout(()=>{if(t===epoch&&placed&&normal)showHint('');},4200);
+ }
+ function reposition(){
+  if(mode!=='ar')return;placed=false;root.visible=false;track(false);last=0;
+  setStatus(normal?'配置可能':'床を探しています');showHint('置き直す場所の床に画面中央を合わせてください。');controls();config.refresh();
+ }
+ function initialize(){
+  if(!T)throw Error('Three.js failed to load');
+  root=new T.Group();config.attach(root);
+  startPreview();
+  $w('worldAction').onclick=()=>{if(mode==='preview')startAR();else if(mode==='ar'){if(placed)reposition();else place();}};
+  $w('worldClose').onclick=closeAR;
+  window.addEventListener('pagehide',()=>{if(usedSession&&window.XR8)try{XR8.stop();}catch(e){}});
+  showHint('3Dでは指で回転・拡大できます。ARにするには「ARを開始」を押してください。');
+  const t=epoch;setTimeout(()=>{if(mode==='preview'&&epoch===t)showHint('');},5500);
+ }
+ try{initialize();}catch(e){console.error(e);showHint('3Dライブラリを読み込めませんでした。通信環境を確認して再読み込みしてください。');setStatus('読み込みエラー','error');$w('worldAction').disabled=true;}
+ return {resize,mode:()=>mode,ready:()=>ready,placed:()=>placed};
+}
+
+const worldViewer=createWorldViewer({
+ defaultScale:.25,geometry:{width:3.55,height:1.60},
+ attach(parent){buildAll();parent.add(root);clock=state.p*18;updateUI(true);applyModel();},
+ track(value,ar){state.ar=ar;state.placed=value;lastTime=0;},
+ tick(time){step(time);},
+ refresh(){applyModel();updateUI();},
+ scale:()=>state.size,status:setStatus,hint:message,collapse:()=>togglePanel(true)
+});
+</script>
+</body>
+</html>
